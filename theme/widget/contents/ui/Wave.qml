@@ -37,8 +37,7 @@ Item {
     Canvas {
         id: canvas
         anchors.fill: parent
-        anchors.topMargin: 5
-        anchors.bottomMargin: 5
+        anchors.margins: 8     // queda dentro de su cápsula
         transform: Scale { origin.x: canvas.width / 2; xScale: wave.mirrored ? -1 : 1 }
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()

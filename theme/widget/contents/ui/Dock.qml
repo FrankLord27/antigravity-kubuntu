@@ -2,7 +2,6 @@ import QtCore
 import QtQuick
 import QtMultimedia
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.taskmanager as TaskManager
 import "pal.js" as Pal
@@ -14,11 +13,11 @@ Item {
     property var launchers: []
     signal launchersEdited(var list)                  // el usuario ancló o desancló una app
     property rect screenGeometry                      // pantalla del panel: solo se listan sus ventanas
-    readonly property int lane: 26                      // carril de la nave, bajo la repisa
+    readonly property int lane: 22                      // carril de la nave, bajo la repisa
     readonly property int shelfY: height - lane
     readonly property int big: Math.max(24, Math.min(80, shelfY - 6))
     readonly property int base: Math.round(big * 0.76)
-    readonly property int slot: base + 22
+    readonly property int slot: base + 18
     readonly property int pad: 12
     property real mx: -1
     readonly property int hi: mx < pad ? -1 : Math.min(icons.count - 1, Math.floor((mx - pad) / slot))
@@ -55,6 +54,10 @@ Item {
             readonly property bool isMaximized: model.IsMaximized === true
             readonly property url launcherUrl: model.LauncherUrlWithoutIcon || ""
             readonly property string title: model.AppName || model.display || ""
+            readonly property string caption: model.display || title
+            readonly property var icon: model.decoration
+            readonly property string winId: isWindow && model.WinIdList && model.WinIdList.length ? String(model.WinIdList[0]) : ""
+            readonly property int row: index
             readonly property real k: dock.mx < 0 ? 0 : Math.exp(-Math.pow((dock.mx - (x + dock.slot / 2)) / (dock.slot * 0.8), 2))
             property real size: dock.base + (dock.big - dock.base) * k
             property real hop: 0
@@ -104,7 +107,7 @@ Item {
             Rectangle {
                 visible: cell.isWindow
                 y: dock.shelfY - 1
-                width: cell.isActive ? dock.slot - 8 : dock.slot - 30
+                width: cell.isActive ? dock.slot - 8 : dock.slot - 24
                 height: 7
                 anchors.horizontalCenter: parent.horizontalCenter
                 color: cell.isActive ? Pal.cyan : Pal.green
@@ -121,6 +124,8 @@ Item {
         color: Pal.fg
         x: Math.max(0, Math.min(dock.width - width, dock.mx - width / 2))
         y: dock.shelfY + 7
+        scale: 0.7
+        transformOrigin: Item.Top
         opacity: dock.mx >= 0 ? 1 : 0
         Behavior on x { NumberAnimation { duration: 70 } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -215,34 +220,37 @@ Item {
         PlasmaExtras.MenuItem { visible: menu.win; text: "Cerrar"; icon: "window-close"; onClicked: tasks.requestClose(menu.index()) }
     }
 
-    PlasmaCore.ToolTipArea {
+    Preview {
+        id: preview
+        hovered: dock.hi >= 0 ? icons.itemAt(dock.hi) : null
+        onActivated: row => tasks.requestActivate(tasks.makeModelIndex(row))
+        onClosed: row => tasks.requestClose(tasks.makeModelIndex(row))
+    }
+
+    MouseArea {
         anchors.fill: parent
-        active: dock.hi >= 0
-        mainText: dock.hi >= 0 && icons.itemAt(dock.hi) ? icons.itemAt(dock.hi).title : ""
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-            onPositionChanged: mouse => dock.mx = mouse.x
-            onExited: dock.mx = -1
-            onClicked: mouse => {
-                const i = dock.hi;
-                const cell = icons.itemAt(i);
-                if (!cell)
-                    return;
-                if (mouse.button === Qt.RightButton) {
-                    menu.show(i, cell);
-                    return;
-                }
-                const mi = tasks.makeModelIndex(i);
-                dock.fire(i, cell);
-                if (mouse.button === Qt.MiddleButton)
-                    tasks.requestNewInstance(mi);
-                else if (cell.isWindow && cell.isActive)
-                    tasks.requestToggleMinimized(mi);
-                else
-                    tasks.requestActivate(mi);
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onPositionChanged: mouse => dock.mx = mouse.x
+        onExited: dock.mx = -1
+        onClicked: mouse => {
+            const i = dock.hi;
+            const cell = icons.itemAt(i);
+            preview.dismiss();
+            if (!cell)
+                return;
+            if (mouse.button === Qt.RightButton) {
+                menu.show(i, cell);
+                return;
             }
+            const mi = tasks.makeModelIndex(i);
+            dock.fire(i, cell);
+            if (mouse.button === Qt.MiddleButton)
+                tasks.requestNewInstance(mi);
+            else if (cell.isWindow && cell.isActive)
+                tasks.requestToggleMinimized(mi);
+            else
+                tasks.requestActivate(mi);
         }
     }
 }

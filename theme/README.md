@@ -7,8 +7,8 @@ Escritorio KDE Plasma 6 con estética retro de 8 bits y colores Tokyo Night.
 | Parte | Qué es |
 | --- | --- |
 | Fondo animado | Batalla espacial en perspectiva (video de 30 s en bucle, generado con `gen/video.py`) |
-| Barra superior | Menú de aplicaciones, menú global, reproductor de música con ondas de audio en el centro, bandeja, reloj y apagado. En pantallas de menos de 1600 px va sin reproductor |
-| Dock | Widget propio: iconos con zoom, nave que sigue al ratón y dispara al hacer clic, menú contextual por programa. Cada pantalla muestra solo sus ventanas |
+| Barra superior | Menú global, reproductor de música con ondas de audio en el centro, bandeja, reloj y apagado, cada uno en su cápsula flotante. En pantallas de menos de 1600 px va sin reproductor |
+| Dock | Menú de aplicaciones y widget propio: iconos con zoom y miniatura en vivo de cada ventana, nave que sigue al ratón y dispara al hacer clic, menú contextual por programa. Cada pantalla muestra solo sus ventanas |
 | HUD de escritorio | El mismo widget sobre el escritorio: gráficas de CPU y GPU, RAM, temperatura de cada componente y espacio de los discos (los detecta `gen/sensores.py`) |
 | Reloj de escritorio | Día, fecha, hora y clima en grande |
 | Ventanas | Pixel Wipe al abrir y cerrar, temblor, transparencia al mover y cubo de escritorios (Meta+C) |
@@ -57,6 +57,7 @@ Se descargan fijados en `configs/theme.conf` (tag o SHA, y suma SHA-256 en las f
 - [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn) — plugin de fondo de video.
 - [Candy](https://github.com/EliverLara/candy-icons) — carpetas. El resto viene de Papirus (paquete de Debian).
 - [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar) — reproductor de la barra.
+- [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer) — cápsulas de la barra y el dock.
 - [Burn My Windows](https://github.com/Schneegans/Burn-My-Windows) — efecto Pixel Wipe.
 - Press Start 2P (Google Fonts) y Departure Mono Nerd Font — fuentes.
 - La definición de interfaz de Konsole de su misma versión, para guardarla sin las barras de botones.

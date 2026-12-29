@@ -119,6 +119,11 @@ _music_widget() {
     kpackage Plasma/Applet "$CACHE/plasmusic.plasmoid"
 }
 
+_pills_widget() {
+    download "$THEME_PILLS_URL" "$THEME_PILLS_SHA256" "$CACHE/panel-colorizer.plasmoid" || return 1
+    kpackage Plasma/Applet "$CACHE/panel-colorizer.plasmoid"
+}
+
 _wipe_effect() {
     local dir="$CACHE/pixel-wipe"
     download "$THEME_WIPE_URL" "$THEME_WIPE_SHA256" "$CACHE/pixel-wipe.tar.gz" || return 1
@@ -219,6 +224,7 @@ phase_files() {
     step "Sonidos chiptune" py "$SRC/gen/sonidos.py"
     step "Plugin de fondo de video" _video_plugin
     step "Reproductor de música para la barra (PlasMusic)" _music_widget
+    step "Cápsulas para los paneles (Panel Colorizer)" _pills_widget
     step "Animación de ventanas Pixel Wipe" _wipe_effect
     step "Widget Arcade Deck" kpackage Plasma/Applet "$SRC/widget"
     step "Script de sonidos de ventanas" kpackage KWin/Script "$SRC/kwin-sonidos"
@@ -252,6 +258,8 @@ _kwin() {
     qdbus6 org.kde.KWin /KWin reconfigure || return 1
     # un efecto recién instalado o recién desactivado no siempre cambia con reconfigure
     for kv in glide fallapart; do qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect "$kv"; done
+    [[ -d /usr/share/kwin/effects/cube ]] && qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect cube
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect translucency
     qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin6_effect_pixel_wipe >/dev/null
 }
 
@@ -269,7 +277,7 @@ _services() {
 }
 
 _panels() {
-    local rc="$CONFIG/plasma-org.kde.plasma.desktop-appletsrc" script out sensors disks temps id desk w h moves=() key geo
+    local rc="$CONFIG/plasma-org.kde.plasma.desktop-appletsrc" script out sensors disks temps pills id desk w h moves=() key geo
     # una sola copia: la del escritorio tal como estaba antes del tema
     [[ -f "$rc" && ! -f "$ARCADE_HOME/appletsrc.antes-del-tema" ]] && cp "$rc" "$ARCADE_HOME/appletsrc.antes-del-tema"
     [[ "$THEME_LAT" =~ ^-?[0-9]+(\.[0-9]+)?$ && "$THEME_LON" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || { echo "THEME_LAT/THEME_LON deben ser números"; return 1; }
@@ -278,7 +286,18 @@ _panels() {
     sensors="$(py "$SRC/gen/sensores.py")" || return 1
     disks="$(py -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["disks"]))' "$sensors")" || return 1
     temps="$(py -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["temps"]))' "$sensors")" || return 1
-    script="$(sed -e "s|@DISKS@|$(esc "$disks")|g" -e "s|@TEMPS@|$(esc "$temps")|g" -e "s|@HOME@|$(esc "$HOME")|g" -e "s|@VIDEO@|$(esc "$VIDEO")|g" -e "s|@CITY@|$(esc "$city")|g" \
+    # Preajuste «Carbon» de Panel Colorizer, que usa los colores del sistema. El margen
+    # ensancha cada cápsula 4 px por lado para que el texto no toque el borde.
+    pills="$(py - "$DATA/plasma/plasmoids/luisbocanegra.panel.colorizer/contents/ui/presets/Carbon/settings.json" <<'EOF'
+import json, sys
+cfg = json.load(open(sys.argv[1]))["globalSettings"]
+pill = cfg["widgets"]["normal"]
+pill["spacing"] = 12
+pill["margin"]["side"].update(left=4, right=4)
+print(json.dumps(cfg))
+EOF
+)" || return 1
+    script="$(sed -e "s|@PILLS@|$(esc "$pills")|g" -e "s|@DISKS@|$(esc "$disks")|g" -e "s|@TEMPS@|$(esc "$temps")|g" -e "s|@HOME@|$(esc "$HOME")|g" -e "s|@VIDEO@|$(esc "$VIDEO")|g" -e "s|@CITY@|$(esc "$city")|g" \
                   -e "s|@LAT@|$THEME_LAT|g" -e "s|@LON@|$THEME_LON|g" \
                   -e "s|@REPLACE@|$([[ "${THEME_REPLACE_PANELS:-true}" == true ]] && echo true || echo false)|g" "$SRC/paneles.js")"
     out="$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$script")" || { echo "$out"; return 1; }
@@ -286,12 +305,12 @@ _panels() {
     # evaluateScript devuelve los errores del script como texto y con código 0
     grep -q '^PANELES=' <<<"$out" || { echo "paneles.js no terminó"; return 1; }
     # El script no puede elegir la posición: se corrige en el archivo con el shell parado.
-    # HUD arriba a la derecha; reloj centrado en el hueco que deja el HUD.
+    # HUD arriba a la derecha; reloj centrado arriba (o en el hueco que deja el HUD si se tocarían).
     read -r _ desk w h < <(sed -nE 's/^(HUD|RELOJ)=//p' <<<"$out") || return 0   # no se añadió ninguno
     id="$(sed -nE 's/^HUD=([0-9]+) .*/\1/p' <<<"$out")"
     [[ -n "$id" ]] && moves+=("$id:$((w - 432 - 16)),16,432,608")
     id="$(sed -nE 's/^RELOJ=([0-9]+) .*/\1/p' <<<"$out")"
-    [[ -n "$id" ]] && moves+=("$id:$(( w >= 1600 ? (w - 448 - 860) / 2 : (w - 860) / 2 )),$((h / 4)),860,260")
+    [[ -n "$id" ]] && moves+=("$id:$(( w >= 1600 && w < 1756 ? (w - 448 - 860) / 2 : (w - 860) / 2 )),$((h / 9)),860,260")
     systemctl --user stop plasma-plasmashell.service || { echo "no se pudo parar plasmashell: los widgets quedan arriba a la izquierda"; return 0; }
     sleep 2
     # Plasma guarda la posición con retraso: se escribe siempre, esté ya o no la suya.

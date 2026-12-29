@@ -15,7 +15,10 @@ var LAT = @LAT@;
 var LON = @LON@;
 var DISKS = @DISKS@;
 var TEMPS = @TEMPS@;
+var PILLS = @PILLS@;
 var MUSIC = "plasmusic-toolbar";
+var KICKOFF = "org.kde.plasma.kickoff";
+var COLORIZER = "luisbocanegra.panel.colorizer";
 var DECK = "com.frankf.arcadedeck";
 var VIDEO_PLUGIN = "luisbocanegra.smart.video.wallpaper.reborn";
 var LAUNCHERS = ["applications:systemsettings.desktop", "applications:org.kde.discover.desktop",
@@ -32,15 +35,29 @@ function viewOf(w) {
     return String(w.readConfig("view", ""));
 }
 
-function gap(panel, length) {
-    cfg(panel.addWidget("org.kde.plasma.panelspacer"), ["General"], {expanding: false, length: length});
-}
-
 function wave(panel, mirrored) {
     cfg(panel.addWidget(DECK), ["General"], {view: "wave", mirrored: mirrored});
 }
 
-// Barra: menú · (ondas y reproductor en el centro) · bandeja, reloj y apagado.
+// Cápsulas: sin fondo de panel y cada widget en su propio recuadro flotante, con los colores del tema.
+function pills(panel) {
+    if (panel.widgets(COLORIZER).length === 0)
+        cfg(panel.addWidget(COLORIZER), ["General"], {globalSettings: JSON.stringify(PILLS), hideWidget: true});
+}
+
+// Menú de aplicaciones y, a su derecha, el dock.
+function fillDock(panel, launchers) {
+    cfg(panel.addWidget(KICKOFF), ["General"], {icon: HOME + "/.local/share/icons/arcade/invader.svg"});
+    cfg(panel.addWidget(DECK), ["General"], {view: "dock", launchers: launchers});
+}
+
+function shapeDock(panel) {
+    panel.height = 88;
+    panel.hiding = "none";
+    pills(panel);
+}
+
+// Barra: menú global · (ondas y reproductor en el centro) · bandeja, reloj y apagado.
 function addPanels(screen) {
     var top = new Panel;
     top.screen = screen;
@@ -48,8 +65,6 @@ function addPanels(screen) {
     top.height = 40;
     top.floating = true;
     top.lengthMode = "fill";
-    cfg(top.addWidget("org.kde.plasma.kickoff"), ["General"], {icon: HOME + "/.local/share/icons/arcade/invader.svg"});
-    gap(top, 12);
     top.addWidget("org.kde.plasma.appmenu");
     top.addWidget("org.kde.plasma.panelspacer");
     if (screenGeometry(screen).width >= 1600) {     // en pantallas estrechas no caben junto al menú global
@@ -63,16 +78,16 @@ function addPanels(screen) {
         {autoFontAndSize: false, fontSize: 11, showDate: true, dateDisplayFormat: "BesideTime", dateFormat: "custom", customDateFormat: "ddd d MMM"});
     cfg(top.addWidget("org.kde.plasma.lock_logout"), ["General"],
         {show_lockScreen: false, show_requestLogoutScreen: false, show_requestShutDown: true});
+    pills(top);
 
     var deck = new Panel;
     deck.screen = screen;
     deck.location = "bottom";
-    deck.height = 104;
     deck.floating = true;
     deck.lengthMode = "fit";
     deck.alignment = "center";
-    deck.hiding = "dodgewindows";
-    cfg(deck.addWidget(DECK), ["General"], {view: "dock", launchers: LAUNCHERS});
+    fillDock(deck, LAUNCHERS);
+    shapeDock(deck);
 }
 
 // Escritorios de las pantallas conectadas. Plasma recuerda también los de monitores que ya no
@@ -127,6 +142,26 @@ if (!themed) {
         }
     }
 }
+
+// Paneles del tema creados antes de las cápsulas: se actualizan una sola vez.
+if (themed)
+    for (var i = 0; i < old.length; i++) {
+        if (old[i].widgets(COLORIZER).length > 0)
+            continue;
+        if (old[i].location === "top" && old[i].widgets("org.kde.plasma.appmenu").length > 0) {
+            old[i].widgets(KICKOFF).forEach(function (w) { w.remove(); });      // pasa al dock
+            pills(old[i]);
+        }
+        else if (old[i].widgets(DECK).some(function (w) { return viewOf(w) === "dock"; })) {
+            // el orden no se puede cambiar por script: se rehace el dock con sus mismos lanzadores
+            var dock = old[i].widgets(DECK)[0];
+            dock.currentConfigGroup = ["General"];
+            var kept = String(dock.readConfig("launchers", "")).split(",").filter(function (l) { return l !== ""; });
+            old[i].widgets(KICKOFF).concat([dock]).forEach(function (w) { w.remove(); });
+            fillDock(old[i], kept.length > 0 ? kept : LAUNCHERS);
+            shapeDock(old[i]);
+        }
+    }
 
 var created = 0;
 var count = 0;
