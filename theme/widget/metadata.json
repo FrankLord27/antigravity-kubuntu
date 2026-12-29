@@ -3,11 +3,11 @@
     "KPlugin": {
         "Id": "com.frankf.arcadedeck",
         "Name": "Arcade Deck",
-        "Description": "Dock con zoom, medidores de CPU/RAM/red y reloj estilo arcade",
+        "Description": "Dock con zoom, HUD del sistema, reloj y ondas de audio estilo arcade",
         "Icon": "input-gaming",
         "Category": "System Information",
         "License": "GPL-2.0+",
-        "Version": "1.0"
+        "Version": "2.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }

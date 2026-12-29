@@ -3,7 +3,7 @@
 #  AUTO SETUP — modules/14-theme.sh [Debian 13 / Ubuntu 26.04]
 #  Tema «Arcade Tokyo»: escritorio retro de 8 bits con colores Tokyo Night.
 #   • Fondo animado (batalla espacial), barra superior y dock con zoom en cada pantalla.
-#   • HUD de escritorio: CPU, GPU, RAM, audio, clima y reloj.
+#   • HUD de escritorio (CPU, GPU, RAM, temperaturas y discos), reloj grande con clima y ondas de audio.
 #   • Colores, iconos y cursor pixel art, marcos neón, botones de ventana propios.
 #   • Sonidos chiptune, terminal con fuente pixel y cartel de estado.
 #   • Pantalla de arranque con marcianos (Plymouth).
@@ -143,6 +143,9 @@ run_module_theme() {
     fi
 
     _theme_packages
+    # temperatura de los discos SATA para el HUD
+    [[ -f /etc/modules-load.d/drivetemp.conf ]] || run_cmd 1 "Sensor de temperatura de discos SATA" \
+        bash -c 'modprobe drivetemp && echo drivetemp > /etc/modules-load.d/drivetemp.conf'
     run_cmd 2 "Copiar el tema a ${dest}" _theme_copy "$dest" || { ui_panel_end; return 1; }
 
     ui_info "Generando el tema (fondo animado, iconos, sonidos…): 1 o 2 minutos"

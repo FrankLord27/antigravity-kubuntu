@@ -7,10 +7,12 @@ Escritorio KDE Plasma 6 con estética retro de 8 bits y colores Tokyo Night.
 | Parte | Qué es |
 | --- | --- |
 | Fondo animado | Batalla espacial en perspectiva (video de 30 s en bucle, generado con `gen/video.py`) |
-| Barra superior | Paginador, menú global del programa activo, reloj en fuente pixel y bandeja del sistema |
-| Dock | Widget propio: iconos con zoom, nave que sigue al ratón y dispara al hacer clic, menú contextual por programa. Cada pantalla muestra solo sus ventanas |
-| HUD de escritorio | El mismo widget puesto sobre el escritorio: CPU, RAM, red, visualizador de audio, clima y reloj |
-| Apariencia | Esquema de colores, iconos Pixelitos ampliados sin suavizado, cursor pixel art, marcos de doble línea neón y botones de ventana propios |
+| Barra superior | Menú global, reproductor de música con ondas de audio en el centro, bandeja, reloj y apagado, cada uno en su cápsula flotante. En pantallas de menos de 1600 px va sin reproductor |
+| Dock | Menú de aplicaciones y widget propio: iconos con zoom y miniatura en vivo de cada ventana, nave que sigue al ratón y dispara al hacer clic, menú contextual por programa. Cada pantalla muestra solo sus ventanas |
+| HUD de escritorio | El mismo widget sobre el escritorio: gráficas de CPU y GPU, RAM, temperatura de cada componente y espacio de los discos (los detecta `gen/sensores.py`) |
+| Reloj de escritorio | Día, fecha, hora y clima en grande |
+| Ventanas | Pixel Wipe al abrir y cerrar, temblor, transparencia al mover y cubo de escritorios (Meta+C) |
+| Apariencia | Esquema de colores, iconos Arcade (carpetas de Candy y programas de Papirus), cursor pixel art, marcos de doble línea neón y botones de ventana propios |
 | Sonidos | 35 sonidos chiptune sintetizados: ventanas, notificaciones y eventos del sistema |
 | Terminal | Colores, fuente pixel con símbolos Nerd Font, sin barras de botones y cartel con el estado del equipo |
 | Arranque | Pantalla de Plymouth con marcianos y barra de progreso |
@@ -53,7 +55,10 @@ Nada pesado está en el repo: el video, los sonidos y los iconos ampliados se ge
 Se descargan fijados en `configs/theme.conf` (tag o SHA, y suma SHA-256 en las fuentes):
 
 - [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn) — plugin de fondo de video.
-- [Pixelitos](https://github.com/ItzSelenux/pixelitos-icon-theme) — iconos pixel art.
+- [Candy](https://github.com/EliverLara/candy-icons) — carpetas. El resto viene de Papirus (paquete de Debian).
+- [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar) — reproductor de la barra.
+- [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer) — cápsulas de la barra y el dock.
+- [Burn My Windows](https://github.com/Schneegans/Burn-My-Windows) — efecto Pixel Wipe.
 - Press Start 2P (Google Fonts) y Departure Mono Nerd Font — fuentes.
 - La definición de interfaz de Konsole de su misma versión, para guardarla sin las barras de botones.
 

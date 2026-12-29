@@ -3,60 +3,58 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
-// En un panel muestra el dock; sobre el escritorio muestra el HUD del sistema.
+// Un solo widget con cuatro vistas, según la opción «view»:
+//   dock (panel), wave (panel, ondas de audio), hud (escritorio, sistema) y clock (escritorio, reloj).
+// Sin «view» se usa dock en un panel y hud en el escritorio.
 PlasmoidItem {
     id: root
     readonly property bool desk: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    readonly property string view: Plasmoid.configuration.view || (desk ? "hud" : "dock")
+    readonly property var files: ({ dock: "Dock.qml", wave: "Wave.qml", hud: "Hud.qml", clock: "Clock.qml" })
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: desk ? PlasmaCore.Types.NoBackground : PlasmaCore.Types.DefaultBackground
 
     fullRepresentation: Item {
-        readonly property int w: view.item ? view.item.implicitWidth : 16
+        readonly property int w: loader.item ? loader.item.implicitWidth : 16
         Layout.minimumWidth: w
         Layout.preferredWidth: w
         Layout.maximumWidth: root.desk ? -1 : w
-        Layout.minimumHeight: root.desk && view.item ? view.item.implicitHeight : 0
-        Layout.preferredHeight: root.desk && view.item ? view.item.implicitHeight : -1
+        Layout.minimumHeight: root.desk && loader.item ? loader.item.implicitHeight : 0
+        Layout.preferredHeight: root.desk && loader.item ? loader.item.implicitHeight : -1
 
         Loader {
-            id: view
+            id: loader
             anchors.fill: parent
-            source: root.desk ? "Hud.qml" : "Dock.qml"
+            source: root.files[root.view] || "Hud.qml"
         }
         Connections {
-            target: root.desk ? null : view.item
+            target: root.view === "dock" ? loader.item : null
             ignoreUnknownSignals: true
             function onLaunchersEdited(list) { Plasmoid.configuration.launchers = list; }
         }
-        Binding {
-            target: view.item
-            property: "city"
-            value: Plasmoid.configuration.city
-            when: root.desk && view.status === Loader.Ready
+        // Cada vista recibe solo las opciones que declara.
+        Repeater {
+            model: ({
+                dock: ["launchers"],
+                wave: ["mirrored"],
+                hud: ["disks", "temps"],
+                clock: ["city", "latitude", "longitude"]
+            })[root.view] || []
+            Item {
+                required property string modelData
+                Binding {
+                    target: loader.item
+                    property: modelData
+                    value: Plasmoid.configuration[modelData]
+                    when: loader.status === Loader.Ready
+                }
+            }
         }
         Binding {
-            target: view.item
-            property: "latitude"
-            value: Plasmoid.configuration.latitude
-            when: root.desk && view.status === Loader.Ready
-        }
-        Binding {
-            target: view.item
-            property: "longitude"
-            value: Plasmoid.configuration.longitude
-            when: root.desk && view.status === Loader.Ready
-        }
-        Binding {
-            target: view.item
+            target: loader.item
             property: "screenGeometry"
             value: Plasmoid.containment.screenGeometry
-            when: !root.desk && view.status === Loader.Ready
-        }
-        Binding {
-            target: view.item
-            property: "launchers"
-            value: Plasmoid.configuration.launchers
-            when: !root.desk && view.status === Loader.Ready
+            when: root.view === "dock" && loader.status === Loader.Ready
         }
     }
 }
