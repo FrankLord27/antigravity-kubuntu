@@ -86,13 +86,11 @@ _video() {
     (cd "$ARCADE_HOME" && py "$SRC/gen/video.py" "$VIDEO.tmp.mp4") && mv "$VIDEO.tmp.mp4" "$VIDEO"
 }
 
+# Carpetas de Candy; todo lo demás se hereda de Papirus (paquete papirus-icon-theme).
 _icons() {
-    clone_at "$THEME_ICONS_REPO" "$THEME_ICONS_REF" "$CACHE/pixelitos" || return 1
-    rm -rf "$DATA/icons/pixelitos-dark"
-    mkdir -p "$DATA/icons" && cp -r "$CACHE/pixelitos/pixelitos-dark" "$DATA/icons/pixelitos-dark" || return 1
-    # carpetas moradas, a juego con el acento del tema
-    cp -r "$DATA/icons/pixelitos-dark/folder-colors/purple/16/." "$DATA/icons/pixelitos-dark/16/" || return 1
-    py "$SRC/gen/iconos_nitidos.py"
+    [[ -d /usr/share/icons/Papirus-Dark ]] || { echo "falta el paquete papirus-icon-theme"; return 1; }
+    clone_at "$THEME_CANDY_REPO" "$THEME_CANDY_REF" "$CACHE/candy" || return 1
+    py "$SRC/gen/iconos.py" "$CACHE/candy" "$DATA/icons/arcade-icons"
 }
 
 _invader_icon() { # icono del menú de aplicaciones
@@ -114,6 +112,18 @@ _cursors() {
 _video_plugin() {
     clone_at "$THEME_VIDEO_PLUGIN_REPO" "$THEME_VIDEO_PLUGIN_REF" "$CACHE/video-wallpaper" || return 1
     kpackage Plasma/Wallpaper "$CACHE/video-wallpaper/package"
+}
+
+_music_widget() {
+    download "$THEME_MUSIC_URL" "$THEME_MUSIC_SHA256" "$CACHE/plasmusic.plasmoid" || return 1
+    kpackage Plasma/Applet "$CACHE/plasmusic.plasmoid"
+}
+
+_wipe_effect() {
+    local dir="$CACHE/pixel-wipe"
+    download "$THEME_WIPE_URL" "$THEME_WIPE_SHA256" "$CACHE/pixel-wipe.tar.gz" || return 1
+    rm -rf "$dir"; mkdir -p "$dir" && tar xzf "$CACHE/pixel-wipe.tar.gz" -C "$dir" || return 1
+    kpackage KWin/Effect "$dir"
 }
 
 _units() {
@@ -201,13 +211,15 @@ phase_files() {
     step "Fuentes pixel (Press Start 2P, Departure Mono)" _fonts
     step "Fondo animado (se genera aquí; tarda alrededor de un minuto)" _video
     step "Esquemas de color Tokyo Night" py "$SRC/gen/colores.py"
-    step "Iconos Pixelitos nítidos" _icons
+    step "Iconos Arcade (Candy + Papirus)" _icons
     step "Icono del menú" _invader_icon
     step "Cursores pixel art" _cursors
     step "Estilo de Plasma (marcos neón)" py "$SRC/gen/tema_plasma.py"
     step "Decoración de ventanas" py "$SRC/gen/ventanas.py"
     step "Sonidos chiptune" py "$SRC/gen/sonidos.py"
     step "Plugin de fondo de video" _video_plugin
+    step "Reproductor de música para la barra (PlasMusic)" _music_widget
+    step "Animación de ventanas Pixel Wipe" _wipe_effect
     step "Widget Arcade Deck" kpackage Plasma/Applet "$SRC/widget"
     step "Script de sonidos de ventanas" kpackage KWin/Script "$SRC/kwin-sonidos"
     step "Pantalla de carga arcade" kpackage Plasma/LookAndFeel "$SRC/splash"
@@ -221,22 +233,33 @@ phase_files() {
 # ─── FASE 2: SESIÓN ──────────────────────────────────────────────────────────
 _kwin() {
     local kv
-    for kv in glideEnabled=true wobblywindowsEnabled=true magiclampEnabled=true fallapartEnabled=true scaleEnabled=false squashEnabled=false \
+    for kv in kwin6_effect_pixel_wipeEnabled=true glideEnabled=false fallapartEnabled=false scaleEnabled=false \
+              wobblywindowsEnabled=true magiclampEnabled=true squashEnabled=false translucencyEnabled=true \
               "arcadesonidosEnabled=${THEME_WINDOW_SOUNDS:-true}"; do
         kwriteconfig6 --file kwinrc --group Plugins --key "${kv%=*}" "${kv#*=}" || return 1
     done
+    # Cubo para cambiar de escritorio (Meta+C): necesita al menos 3 escritorios virtuales
+    if [[ -d /usr/share/kwin/effects/cube ]]; then
+        kwriteconfig6 --file kwinrc --group Plugins --key cubeEnabled true
+        while (( $(qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.count) < 4 )); do
+            qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.createDesktop 99 "" || break
+        done
+    fi
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme __aurorae__svg__ArcadeTokyo
     kwriteconfig6 --file kdeglobals --group WM --key activeFont "Press Start 2P,7,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     kwriteconfig6 --file kdeglobals --group Sounds --key Theme arcade
-    qdbus6 org.kde.KWin /KWin reconfigure
+    qdbus6 org.kde.KWin /KWin reconfigure || return 1
+    # un efecto recién instalado o recién desactivado no siempre cambia con reconfigure
+    for kv in glide fallapart; do qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect "$kv"; done
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin6_effect_pixel_wipe >/dev/null
 }
 
 _icon_theme() {
     local tool
     tool="$(find /usr/lib /usr/libexec -name plasma-changeicons 2>/dev/null | head -1)"
     [[ -n "$tool" ]] || { echo "no encuentro plasma-changeicons"; return 1; }
-    "$tool" pixelitos-dark
+    "$tool" arcade-icons
 }
 
 _services() {
@@ -246,27 +269,39 @@ _services() {
 }
 
 _panels() {
-    local rc="$CONFIG/plasma-org.kde.plasma.desktop-appletsrc" script out hud width x
+    local rc="$CONFIG/plasma-org.kde.plasma.desktop-appletsrc" script out sensors disks temps id desk w h moves=() key geo
     # una sola copia: la del escritorio tal como estaba antes del tema
     [[ -f "$rc" && ! -f "$ARCADE_HOME/appletsrc.antes-del-tema" ]] && cp "$rc" "$ARCADE_HOME/appletsrc.antes-del-tema"
     [[ "$THEME_LAT" =~ ^-?[0-9]+(\.[0-9]+)?$ && "$THEME_LON" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || { echo "THEME_LAT/THEME_LON deben ser números"; return 1; }
     local city="${THEME_CITY//[^[:alnum:] .,-]/}"   # va dentro de una cadena de JavaScript
     esc() { printf '%s' "$1" | sed 's/[&|\\]/\\&/g'; }   # caracteres especiales del reemplazo de sed
-    script="$(sed -e "s|@HOME@|$(esc "$HOME")|g" -e "s|@VIDEO@|$(esc "$VIDEO")|g" -e "s|@CITY@|$(esc "$city")|g" \
+    sensors="$(py "$SRC/gen/sensores.py")" || return 1
+    disks="$(py -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["disks"]))' "$sensors")" || return 1
+    temps="$(py -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["temps"]))' "$sensors")" || return 1
+    script="$(sed -e "s|@DISKS@|$(esc "$disks")|g" -e "s|@TEMPS@|$(esc "$temps")|g" -e "s|@HOME@|$(esc "$HOME")|g" -e "s|@VIDEO@|$(esc "$VIDEO")|g" -e "s|@CITY@|$(esc "$city")|g" \
                   -e "s|@LAT@|$THEME_LAT|g" -e "s|@LON@|$THEME_LON|g" \
                   -e "s|@REPLACE@|$([[ "${THEME_REPLACE_PANELS:-true}" == true ]] && echo true || echo false)|g" "$SRC/paneles.js")"
     out="$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$script")" || { echo "$out"; return 1; }
     echo "$out"
     # evaluateScript devuelve los errores del script como texto y con código 0
     grep -q '^PANELES=' <<<"$out" || { echo "paneles.js no terminó"; return 1; }
-    # El script no puede elegir la posición del HUD: se corrige en el archivo con el shell parado.
-    hud="$(sed -n 's/^HUD=\([0-9]*\) .*/\1/p' <<<"$out")"
-    width="$(sed -n 's/^HUD=[0-9]* ANCHO=\([0-9]*\).*/\1/p' <<<"$out")"
-    [[ -n "$hud" && -n "$width" ]] || return 0
-    x=$(( width - 758 - 16 )); (( x < 0 )) && x=0   # 758 = 592 x zoom 1.28 del HUD
-    systemctl --user stop plasma-plasmashell.service || { echo "no se pudo parar plasmashell: el HUD queda arriba a la izquierda"; return 0; }
+    # El script no puede elegir la posición: se corrige en el archivo con el shell parado.
+    # HUD arriba a la derecha; reloj centrado en el hueco que deja el HUD.
+    read -r _ desk w h < <(sed -nE 's/^(HUD|RELOJ)=//p' <<<"$out") || return 0   # no se añadió ninguno
+    id="$(sed -nE 's/^HUD=([0-9]+) .*/\1/p' <<<"$out")"
+    [[ -n "$id" ]] && moves+=("$id:$((w - 432 - 16)),16,432,608")
+    id="$(sed -nE 's/^RELOJ=([0-9]+) .*/\1/p' <<<"$out")"
+    [[ -n "$id" ]] && moves+=("$id:$(( w >= 1600 ? (w - 448 - 860) / 2 : (w - 860) / 2 )),$((h / 4)),860,260")
+    systemctl --user stop plasma-plasmashell.service || { echo "no se pudo parar plasmashell: los widgets quedan arriba a la izquierda"; return 0; }
     sleep 2
-    sed -i -E "s/Applet-$hud:[0-9.]+,[0-9.]+,[0-9.]+,[0-9.]+,/Applet-$hud:$x,48,758,192,/g" "$rc" || true
+    # Plasma guarda la posición con retraso: se escribe siempre, esté ya o no la suya.
+    for key in "ItemGeometries-${w}x${h}" ItemGeometriesHorizontal; do
+        geo="$(kreadconfig6 --file "$rc" --group Containments --group "$desk" --key "$key")"
+        for id in "${moves[@]}"; do
+            geo="$(sed -E "s/Applet-${id%%:*}:[^;]*;//g" <<<"$geo")Applet-$id,0;"
+        done
+        kwriteconfig6 --file "$rc" --group Containments --group "$desk" --key "$key" "$geo"
+    done
     systemctl --user start plasma-plasmashell.service   # siempre se vuelve a arrancar, falle o no el cambio
 }
 
@@ -286,13 +321,13 @@ phase_session() {
         exit 3   # código propio: el módulo deja un arranque automático
     fi
     step "Colores Tokyo Night Arcade" plasma-apply-colorscheme TokyoNightArcade
-    step "Iconos Pixelitos" _icon_theme
+    step "Iconos Arcade" _icon_theme
     step "Cursor Arcade Pixel" plasma-apply-cursortheme ArcadePixel
     step "Estilo de Plasma Arcade Tokyo" plasma-apply-desktoptheme ArcadeTokyo
     step "Pantalla de carga al iniciar sesión" _splash
     step "Efectos, decoración y sonidos de ventanas" _kwin
     step "Servicio del visualizador de audio" _services
-    step "Fondo animado, paneles y HUD" _panels
+    step "Fondo animado, paneles, reloj y HUD" _panels
 }
 
 case "${1:-todo}" in

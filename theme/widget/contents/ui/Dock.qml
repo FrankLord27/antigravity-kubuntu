@@ -78,14 +78,9 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: dock.lane + 3 + cell.hop
-                // baja resolución ampliada sin suavizado: todo icono queda pixelado
-                layer.enabled: true
-                layer.smooth: false
-                layer.textureSize: Qt.size(32, 32)
                 Kirigami.Icon {
                     anchors.fill: parent
                     source: model.decoration
-                    smooth: false
                 }
             }
             // corchetes de selección

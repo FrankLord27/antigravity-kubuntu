@@ -4,6 +4,21 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
+    <!-- dock, wave, hud o clock; vacío = dock en paneles y hud en el escritorio -->
+    <entry name="view" type="String">
+      <default></default>
+    </entry>
+    <entry name="mirrored" type="Bool">
+      <default>false</default>
+    </entry>
+    <!-- "uuid|nombre" -->
+    <entry name="disks" type="StringList">
+      <default></default>
+    </entry>
+    <!-- "sensor|nombre" -->
+    <entry name="temps" type="StringList">
+      <default>cpu/all/averageTemperature|CPU,gpu/gpu0/temperature|GPU</default>
+    </entry>
     <entry name="launchers" type="StringList">
       <default>applications:systemsettings.desktop,preferred://filemanager,preferred://browser,applications:org.kde.konsole.desktop</default>
     </entry>

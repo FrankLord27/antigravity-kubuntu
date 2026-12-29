@@ -3,8 +3,6 @@ import "pal.js" as Pal
 
 Text {
     font.family: "Press Start 2P"
-    font.pixelSize: 8
-    renderType: Text.NativeRendering
-    antialiasing: false
+    font.pixelSize: 11
     color: Pal.fg
 }
